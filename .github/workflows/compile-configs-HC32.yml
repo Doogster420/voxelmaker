@@ -1,0 +1,596 @@
+name: Build Configs
+
+on:
+  workflow_dispatch:
+  release:
+    types: [created]
+
+jobs:
+  Build-Default:
+    name: Build Default Files
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chip: [HC32]
+        temp: [true,false]
+        inshape: [true,false]
+    steps:
+    - uses: actions/checkout@v3
+    - name: Cache pip
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    - name: Cache PlatformIO
+      uses: actions/cache@v3
+      with:
+        path: ~/.platformio
+        key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10' 
+    - name: Install PlatformIO
+      run: |
+        python3 -m pip install --upgrade pip
+        pip install --upgrade wheel
+        pip install --upgrade platformio
+    - name: Run PlatformIO
+      id: build_configs
+      run: |
+        if ($TP); then TPTMP=-MPC; else TPTMP=; fi;
+        if ($IS); then ISTMP=-IS; else ISTMP=; fi;
+        if [ "$AQUILA_VER" = HC32 ]; then AVTMP="HC32"; fi;
+        echo "filename=${AVTMP}_Default-NP-ProUI${ISTMP}${TPTMP}.bin" >> $GITHUB_OUTPUT
+        cp configurations/Voxelab\ Aquila/HC32/ConfigurationDNP.h Marlin/Configuration.h
+        cp configurations/Voxelab\ Aquila/HC32/Configuration_advDNP.h Marlin/Configuration_adv.h
+        cp configurations/Voxelab\ Aquila/HC32/Version.h Marlin/Version.h
+        sed -i "s/default_envs =.*/default_envs = HC32F460xCxx_AQUILA_V101/g" platformio.ini
+        if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+        sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+        sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h
+        if ($TP); then PTEMP='\/\/'; else PTEMP=; fi;
+        sed -i "s/[^ ]*#define PIDTEMP/$PTEMP#define PIDTEMP/g" Marlin/Configuration.h
+        if ($TP); then MTEMP=; else MTEMP='\/\/'; fi;
+        sed -i "s/[^ ]*#define MPCTEMP/$MTEMP#define MPCTEMP/g" Marlin/Configuration.h
+        pio run
+        mkdir temp
+        mv .pio/build/HC32F460xCxx_AQUILA_V101/*.bin temp/build.bin
+      env:
+        AQUILA_VER: ${{ matrix.chip }}
+        TP: ${{ matrix.temp }}
+        IS: ${{ matrix.inshape }}
+    - name: Get release
+      id: get_release
+      uses: bruceadams/get-release@v1.3.2
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+    - name: Upload Release Asset
+      uses: actions/upload-release-asset@v1.0.2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.get_release.outputs.upload_url }}
+        asset_path: temp/build.bin
+        asset_name: ${{ steps.build_configs.outputs.filename }}
+        asset_content_type: application/x-binary
+  Build-Manual-Mesh:
+    name: Build Manual-Mesh Files
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chip: [HC32]
+        temp: [true,false]
+        inshape: [true,false]
+    steps:
+    - uses: actions/checkout@v3
+    - name: Cache pip
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    - name: Cache PlatformIO
+      uses: actions/cache@v3
+      with:
+        path: ~/.platformio
+        key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10' 
+    - name: Install PlatformIO
+      run: |
+        python3 -m pip install --upgrade pip
+        pip install --upgrade wheel
+        pip install --upgrade platformio
+    - name: Run PlatformIO
+      id: build_configs
+      run: |
+        if ($TP); then TPTMP=-MPC; else TPTMP=; fi;
+        if ($IS); then ISTMP=-IS; else ISTMP=; fi;        
+        if [ "$AQUILA_VER" = HC32 ]; then AVTMP="HC32"; fi;
+        echo "filename=${AVTMP}-MM-ProUI${ISTMP}${TPTMP}.bin" >> $GITHUB_OUTPUT
+        cp configurations/Voxelab\ Aquila/HC32/ConfigurationMM.h Marlin/Configuration.h
+        cp configurations/Voxelab\ Aquila/HC32/Configuration_advMM.h Marlin/Configuration_adv.h
+        cp configurations/Voxelab\ Aquila/HC32/Version.h Marlin/Version.h
+        sed -i "s/default_envs =.*/default_envs = HC32F460xCxx_AQUILA_V101/g" platformio.ini
+        if ($IS); then STEMP=; else STEMP='\/\/'; fi;
+        sed -i "s/[^ ]*#define INPUT_SHAPING_X/$STEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+        sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$STEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h
+        if ($TP); then PTEMP='\/\/'; else PTEMP=; fi;
+        sed -i "s/[^ ]*#define PIDTEMP/$PTEMP#define PIDTEMP/g" Marlin/Configuration.h
+        sed -i "s/[^ ]*#define USE_GRID_MESHVIEWER/$PTEMP#define USE_GRID_MESHVIEWER/g" Marlin/Configuration.h
+        sed -i "s/[^ ]*#define HAS_CUSTOM_COLORS/$PTEMP#define HAS_CUSTOM_COLORS/g" Marlin/Configuration.h
+        sed -i "s/[^ ]*#define HAS_LOCKSCREEN/$PTEMP#define HAS_LOCKSCREEN/g" Marlin/Configuration.h
+        if ($TP); then MTEMP=; else MTEMP='\/\/'; fi;
+        sed -i "s/[^ ]*#define MPCTEMP/$MTEMP#define MPCTEMP/g" Marlin/Configuration.h
+        if ($IS); then ITEMP='\/\/'; else ITEMP=; fi;
+        sed -i "s/[^ ]*#define EXTENDED_CAPABILITIES_REPORT/$ITEMP#define EXTENDED_CAPABILITIES_REPORT/g" Marlin/Configuration_adv.h
+        sed -i "s/[^ ]*#define HAS_LOCKSCREEN/$ITEMP#define HAS_LOCKSCREEN/g" Marlin/Configuration.h
+        sed -i "s/[^ ]*#define AUTO_REPORT_POSITION/$ITEMP#define AUTO_REPORT_POSITION/g" Marlin/Configuration_adv.h
+        if [[ ($IS) && ($TP) ]]; then ETEMP='\/\/'; else ETEMP=; fi;
+        sed -i "s/[^ ]*#define FILAMENT_RUNOUT_SENSOR/$ETEMP#define FILAMENT_RUNOUT_SENSOR/g" Marlin/Configuration.h
+        pio run
+        mkdir temp
+        mv .pio/build/HC32F460xCxx_AQUILA_V101/*.bin temp/build.bin
+      env:
+        AQUILA_VER: ${{ matrix.chip }}
+        TP: ${{ matrix.temp }}
+        IS: ${{ matrix.inshape }}
+    - name: Get release
+      id: get_release
+      uses: bruceadams/get-release@v1.3.2
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+    - name: Upload Release Asset
+      uses: actions/upload-release-asset@v1.0.2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.get_release.outputs.upload_url }}
+        asset_path: temp/build.bin
+        asset_name: ${{ steps.build_configs.outputs.filename }}
+        asset_content_type: application/x-binary
+  Build-UBL-NP:
+    name: Build UBL NoPro Files
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chip: [HC32]
+        temp: [true,false]
+    steps:
+    - uses: actions/checkout@v3
+    - name: Cache pip
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    - name: Cache PlatformIO
+      uses: actions/cache@v3
+      with:
+        path: ~/.platformio
+        key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10' 
+    - name: Install PlatformIO
+      run: |
+        python3 -m pip install --upgrade pip
+        pip install --upgrade wheel
+        pip install --upgrade platformio
+    - name: Run PlatformIO
+      id: build_configs
+      run: |
+        if ($TP); then TPTMP=-MPC; else TPTMP=; fi;
+        if [ "$AQUILA_VER" = HC32 ]; then AVTMP="HC32"; fi;
+        echo "filename=${AVTMP}_UBL-ProUI${TPTMP}.bin" >> $GITHUB_OUTPUT
+        cp configurations/Voxelab\ Aquila/HC32/ConfigurationUBL.h Marlin/Configuration.h
+        cp configurations/Voxelab\ Aquila/HC32/Configuration_advUBL.h Marlin/Configuration_adv.h
+        cp configurations/Voxelab\ Aquila/HC32/Version.h Marlin/Version.h
+        sed -i "s/default_envs =.*/default_envs = HC32F460xCxx_AQUILA_V101/g" platformio.ini
+        if ($TP); then PTEMP='\/\/'; else PTEMP=; fi;
+        sed -i "s/[^ ]*#define PIDTEMP/$PTEMP#define PIDTEMP/g" Marlin/Configuration.h
+        if ($TP); then MTEMP=; else MTEMP='\/\/'; fi;
+        sed -i "s/[^ ]*#define MPCTEMP/$MTEMP#define MPCTEMP/g" Marlin/Configuration.h
+        pio run
+        mkdir temp
+        mv .pio/build/HC32F460xCxx_AQUILA_V101/*.bin temp/build.bin
+      env:
+        AQUILA_VER: ${{ matrix.chip }}
+        TP: ${{ matrix.temp }}
+    - name: Get release
+      id: get_release
+      uses: bruceadams/get-release@v1.3.2
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+    - name: Upload Release Asset
+      uses: actions/upload-release-asset@v1.0.2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.get_release.outputs.upload_url }}
+        asset_path: temp/build.bin
+        asset_name: ${{ steps.build_configs.outputs.filename }}
+        asset_content_type: application/x-binary
+  # Build-UBL-BLTouch-A-NP:
+  #   name: Build UBL NoPro Files
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     matrix:
+  #       chip: [HC32]
+  #       grid: [3,4,5,7]
+  #       inshape: [true,false]
+  #   steps:
+  #   - uses: actions/checkout@v3
+  #   - name: Cache pip
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.cache/pip
+  #       key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+  #       restore-keys: |
+  #         ${{ runner.os }}-pip-
+  #   - name: Cache PlatformIO
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.platformio
+  #       key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+  #   - name: Set up Python
+  #     uses: actions/setup-python@v4
+  #     with:
+  #       python-version: '3.10'
+  #   - name: Install PlatformIO
+  #     run: |
+  #       python3 -m pip install --upgrade pip
+  #       pip install --upgrade wheel
+  #       pip install --upgrade platformio
+  #   - name: Run PlatformIO
+  #     id: build_configs
+  #     run: |
+  #       if ($IS); then ISTMP=-IS; else ISTMP=; fi;
+  #       if [ "$AQUILA_VER" = HC32 ]; then AVTMP="HC32"; fi;
+  #       echo "filename=${AVTMP}_UBL-${GRID}x${GRID}-NoPro${ISTMP}.bin" >> $GITHUB_OUTPUT
+  #       cp configurations/Voxelab\ Aquila/HC32/ConfigurationUBL.h Marlin/Configuration.h
+  #       cp configurations/Voxelab\ Aquila/HC32/Configuration_advUBL.h Marlin/Configuration_adv.h
+  #       cp configurations/Voxelab\ Aquila/HC32/Version.h Marlin/Version.h
+  #       sed -i "s/default_envs =.*/default_envs = HC32F460xCxx_AQUILA_V101/g" platformio.ini
+  #       sed -i "s/#define GRID_MAX_POINTS_X.*/#define GRID_MAX_POINTS_X $GRID/g" Marlin/Configuration.h
+  #       if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h
+  #       pio run
+  #       mkdir temp
+  #       mv .pio/build/HC32F460xCxx_AQUILA_V101/*.bin temp/build.bin
+  #     env:
+  #       AQUILA_VER: ${{ matrix.chip }}
+  #       GRID: ${{ matrix.grid }}
+  #       IS: ${{ matrix.inshape }}
+  #   - name: Get release
+  #     id: get_release
+  #     uses: bruceadams/get-release@v1.3.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ github.token }}
+  #   - name: Upload Release Asset
+  #     uses: actions/upload-release-asset@v1.0.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #     with:
+  #       upload_url: ${{ steps.get_release.outputs.upload_url }}
+  #       asset_path: temp/build.bin
+  #       asset_name: ${{ steps.build_configs.outputs.filename }}
+  #       asset_content_type: application/x-binary
+  Build-BLTouch-ProUI:
+    name: Build BL-Touch ProUI Files
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chip: [HC32]
+    steps:
+    - uses: actions/checkout@v3
+    - name: Cache pip
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    - name: Cache PlatformIO
+      uses: actions/cache@v3
+      with:
+        path: ~/.platformio
+        key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    - name: Install PlatformIO
+      run: |
+        python3 -m pip install --upgrade pip
+        pip install --upgrade wheel
+        pip install --upgrade platformio
+    - name: Run PlatformIO
+      id: build_configs
+      run: |
+        if [ "$AQUILA_VER" = HC32 ]; then AVTMP="HC32"; fi;
+        echo "filename=${AVTMP}_BLT-ProUI.bin" >> $GITHUB_OUTPUT
+        cp configurations/Voxelab\ Aquila/HC32/ConfigurationBLT.h Marlin/Configuration.h
+        cp configurations/Voxelab\ Aquila/HC32/Configuration_advBLT.h Marlin/Configuration_adv.h
+        cp configurations/Voxelab\ Aquila/HC32/Version.h Marlin/Version.h
+        pio run
+        mkdir temp
+        mv .pio/build/HC32F460xCxx_AQUILA_V101/*.bin temp/build.bin
+      env:
+        AQUILA_VER: ${{ matrix.chip }}
+    - name: Get release
+      id: get_release
+      uses: bruceadams/get-release@v1.3.2
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+    - name: Upload Release Asset
+      uses: actions/upload-release-asset@v1.0.2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.get_release.outputs.upload_url }}
+        asset_path: temp/build.bin
+        asset_name: ${{ steps.build_configs.outputs.filename }}
+        asset_content_type: application/x-binary
+
+
+
+
+        ################################################## Ender-3
+  # Build-Default-E:
+  #   name: Build Default Files
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     matrix:
+  #       board: [V422,V427]
+  #       inshape: [true,false]
+  #   steps:
+  #   - uses: actions/checkout@v2
+  #   - name: Cache pip
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.cache/pip
+  #       key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+  #       restore-keys: |
+  #         ${{ runner.os }}-pip-
+  #   - name: Cache PlatformIO
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.platformio
+  #       key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+  #   - name: Set up Python
+  #     uses: actions/setup-python@v3
+  #   - name: Install PlatformIO
+  #     run: |
+  #       python3 -m pip install --upgrade pip
+  #       pip install --upgrade wheel
+  #       pip install --upgrade platformio
+  #   - name: Run PlatformIO
+  #     id: build_configs
+  #     run: |
+  #       if ($IS); then ISTMP=-IS; else ISTMP=; fi;        
+  #       if [ "$BOARD" = V422 ]; then BOARDTMP=422 else BOARDTMP=427; fi;
+  #       echo "filename=Ender3V2-${BOARDTMP}_Default-NP-ProUI${ISTMP}.bin" >> $GITHUB_OUTPUT
+  #       cp configurations/Creality\ Ender/Ender3V2-NP/Configuration.h Marlin/Configuration.h
+  #       cp configurations/Creality\ Ender/Ender3V2-NP/Configuration_adv.h Marlin/Configuration_adv.h
+  #       cp configurations/Creality\ Ender/Ender3V2-NP/Version.h Marlin/Version.h
+  #       sed -i "s/#define MOTHERBOARD BOARD_CREALITY_.*/#define MOTHERBOARD BOARD_CREALITY_$BOARD/g" Marlin/Configuration.h
+  #       sed -i "s/default_envs =.*/default_envs = STM32F103RE_creality/g" platformio.ini
+  #       if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h        
+  #       pio run
+  #       mkdir temp
+  #       mv .pio/build/STM32F103RE_creality/*.bin temp/build.bin
+  #     env:
+  #       BOARD: ${{ matrix.board }}
+  #       IS: ${{ matrix.inshape }}
+  #   - name: Get release
+  #     id: get_release
+  #     uses: bruceadams/get-release@v1.3.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ github.token }}
+  #   - name: Upload Release Asset
+  #     uses: actions/upload-release-asset@v1.0.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #     with:
+  #       upload_url: ${{ steps.get_release.outputs.upload_url }}
+  #       asset_path: temp/build.bin
+  #       asset_name: ${{ steps.build_configs.outputs.filename }}
+  #       asset_content_type: application/x-binary
+  # Build-Manual-Mesh-E:
+  #   name: Build Manual-Mesh Files
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     matrix:
+  #       board: [V422,V427]
+  #       inshape: [true,false]
+  #   steps:
+  #   - uses: actions/checkout@v2
+  #   - name: Cache pip
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.cache/pip
+  #       key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+  #       restore-keys: |
+  #         ${{ runner.os }}-pip-
+  #   - name: Cache PlatformIO
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.platformio
+  #       key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+  #   - name: Set up Python
+  #     uses: actions/setup-python@v3
+  #   - name: Install PlatformIO
+  #     run: |
+  #       python3 -m pip install --upgrade pip
+  #       pip install --upgrade wheel
+  #       pip install --upgrade platformio
+  #   - name: Run PlatformIO
+  #     id: build_configs
+  #     run: |
+  #       if ($IS); then ISTMP=-IS; else ISTMP=; fi;        
+  #       if [ "$BOARD" = V422 ]; then BOARDTMP=422; else BOARDTMP=427; fi;
+  #       echo "filename=Ender3-${BOARDTMP}-MM-ProUI${ISTMP}.bin" >> $GITHUB_OUTPUT
+  #       cp configurations/Creality\ Ender/Ender3V2-MM/Configuration.h Marlin/Configuration.h
+  #       cp configurations/Creality\ Ender/Ender3V2-MM/Configuration_adv.h Marlin/Configuration_adv.h
+  #       cp configurations/Creality\ Ender/Ender3V2-MM/Version.h Marlin/Version.h
+  #       sed -i "s/default_envs =.*/default_envs = STM32F103RE_creality/g" platformio.ini
+  #       if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h        
+  #       pio run
+  #       mkdir temp
+  #       mv .pio/build/STM32F103RE_creality/*.bin temp/build.bin
+  #     env:
+  #       BOARD: ${{ matrix.board }}
+  #       IS: ${{ matrix.inshape }}
+  #   - name: Get release
+  #     id: get_release
+  #     uses: bruceadams/get-release@v1.3.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ github.token }}
+  #   - name: Upload Release Asset
+  #     uses: actions/upload-release-asset@v1.0.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #     with:
+  #       upload_url: ${{ steps.get_release.outputs.upload_url }}
+  #       asset_path: temp/build.bin
+  #       asset_name: ${{ steps.build_configs.outputs.filename }}
+  #       asset_content_type: application/x-binary
+  # Build-UBL-BLTouch-E:
+  #   name: Build BL-Touch UBL Files
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     matrix:
+  #       board: [V422,V427]
+  #       inshape: [true,false]
+  #   steps:
+  #   - uses: actions/checkout@v2
+  #   - name: Cache pip
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.cache/pip
+  #       key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+  #       restore-keys: |
+  #         ${{ runner.os }}-pip-
+  #   - name: Cache PlatformIO
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.platformio
+  #       key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+  #   - name: Set up Python
+  #     uses: actions/setup-python@v3
+  #   - name: Install PlatformIO
+  #     run: |
+  #       python3 -m pip install --upgrade pip
+  #       pip install --upgrade wheel
+  #       pip install --upgrade platformio
+  #   - name: Run PlatformIO
+  #     id: build_configs
+  #     run: |
+  #       if ($IS); then ISTMP=-IS; else ISTMP=; fi;
+  #       if [ "$BOARD" = V422 ]; then BOARDTMP=422; else BOARDTMP=427; fi;
+  #       echo "filename=Ender3-${BOARDTMP}_UBL-ProUI${ISTMP}.bin" >> $GITHUB_OUTPUT
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Configuration\ Pro.h Marlin/Configuration.h
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Configuration_adv\ Pro.h Marlin/Configuration_adv.h
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Version.h Marlin/Version.h
+  #       sed -i "s/default_envs =.*/default_envs = STM32F103RE_creality/g" platformio.ini
+  #       if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h
+  #       pio run
+  #       mkdir temp
+  #       mv .pio/build/STM32F103RE_creality/*.bin temp/build.bin
+  #     env:
+  #       BOARD: ${{ matrix.board }}
+  #       IS: ${{ matrix.inshape }}
+  #   - name: Get release
+  #     id: get_release
+  #     uses: bruceadams/get-release@v1.3.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ github.token }}
+  #   - name: Upload Release Asset
+  #     uses: actions/upload-release-asset@v1.0.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #     with:
+  #       upload_url: ${{ steps.get_release.outputs.upload_url }}
+  #       asset_path: temp/build.bin
+  #       asset_name: ${{ steps.build_configs.outputs.filename }}
+  #       asset_content_type: application/x-binary
+  # Build-UBL-BLTouch-E-NP:
+  #   name: Build BL-Touch UBL Files
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     matrix:
+  #       board: [V422,V427]
+  #       grid: [3,4,5,6,7]
+  #       inshape: [true,false]
+  #   steps:
+  #   - uses: actions/checkout@v2
+  #   - name: Cache pip
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.cache/pip
+  #       key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+  #       restore-keys: |
+  #         ${{ runner.os }}-pip-
+  #   - name: Cache PlatformIO
+  #     uses: actions/cache@v3
+  #     with:
+  #       path: ~/.platformio
+  #       key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+  #   - name: Set up Python
+  #     uses: actions/setup-python@v3
+  #   - name: Install PlatformIO
+  #     run: |
+  #       python3 -m pip install --upgrade pip
+  #       pip install --upgrade wheel
+  #       pip install --upgrade platformio
+  #   - name: Run PlatformIO
+  #     id: build_configs
+  #     run: |
+  #       if ($IS); then ISTMP=-IS; else ISTMP=; fi;
+  #       if [ "$BOARD" = V422 ]; then BOARDTMP=422; else BOARDTMP=427; fi;
+  #       echo "filename=Ender3-${BOARDTMP}_UBL-${GRID}x${GRID}-NoPro${ISTMP}.bin" >> $GITHUB_OUTPUT
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Configuration\ Pro.h Marlin/Configuration.h
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Configuration_adv\ Pro.h Marlin/Configuration_adv.h
+  #       cp configurations/Creality\ Ender/Ender3V2-UBL/Version.h Marlin/Version.h
+  #       sed -i "s/default_envs =.*/default_envs = STM32F103RE_creality/g" platformio.ini
+  #       sed -i "s/#define GRID_MAX_POINTS_X.*/#define GRID_MAX_POINTS_X $GRID/g" Marlin/Configuration.h
+  #       if ($IS); then TEMP=; else TEMP='\/\/'; fi;
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_X/$TEMP#define INPUT_SHAPING_X/g" Marlin/Configuration_adv.h
+  #       sed -i "s/[^ ]*#define INPUT_SHAPING_Y/$TEMP#define INPUT_SHAPING_Y/g" Marlin/Configuration_adv.h
+  #       pio run
+  #       mkdir temp
+  #       mv .pio/build/STM32F103RE_creality/*.bin temp/build.bin
+  #     env:
+  #       BOARD: ${{ matrix.board }}
+  #       GRID: ${{ matrix.grid }}
+  #       IS: ${{ matrix.inshape }}
+  #   - name: Get release
+  #     id: get_release
+  #     uses: bruceadams/get-release@v1.3.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ github.token }}
+  #   - name: Upload Release Asset
+  #     uses: actions/upload-release-asset@v1.0.2
+  #     env:
+  #       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  #     with:
+  #       upload_url: ${{ steps.get_release.outputs.upload_url }}
+  #       asset_path: temp/build.bin
+  #       asset_name: ${{ steps.build_configs.outputs.filename }}
+  #       asset_content_type: application/x-binary
