@@ -1,0 +1,29 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Check the ProUI Wiki for your issue
+    url: https://github.com/classicrocker883/MRiscoCProUI/wiki
+    about: Lots of documentation about firmware settings and features.
+  - name: 📖 Marlin Documentation
+    url: https://marlinfw.org/
+    about: Lots of documentation on using Marlin.
+  - name: 👤 MarlinFirmware Facebook group
+    url: https://www.facebook.com/groups/1049718498464482
+    about: Please ask and answer questions here.
+  - name: 👤 Professional Firmware Facebook group
+    url: https://www.facebook.com/groups/513889302986197
+    about: Please ask and answer questions here.
+  - name: 👤 Professional Firmware Reddit group
+    url: https://www.reddit.com/r/Ender3v2Firmware
+    about: Please ask and answer questions here.
+  - name: 🕹 Marlin on Discord
+    url: https://discord.com/servers/marlin-firmware-461605380783472640
+    about: Join the Discord server for support and discussion.
+  - name: 🔗 Marlin Discussion Forum
+    url: https://reprap.org/forum/list.php?415
+    about: A searchable web forum hosted by RepRap dot org.
+  - name: 📺 Marlin Videos on YouTube
+    url: https://www.youtube.com/results?search_query=marlin+firmware
+    about: Tutorials and more from Marlin users all around the world. Great for new users!
+  - name: 💸 Want to donate?
+    url: https://www.paypal.com/paypalme/andrewleduc
+    about: Your contribution to this project is always welcome!
